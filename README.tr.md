@@ -7,7 +7,8 @@
 
 WhoopSQL, MySQL ve MariaDB için açık kaynak bir yönetim aracı. Silmeler, güncellemeler ve kaldırılan tablolar geri alınabilir. Geri alınamayacak bir işlem varsa bunu size baştan söyler.
 
-<!-- Tanıtım sayfası yayınlanınca buraya ekleyin: Örnek veriyle, kurmadan [tarayıcınızda deneyin](https://1batu.github.io/whoopsql/). -->
+Örnek veriyle, kurmadan [tarayıcınızda deneyin](https://1batu.github.io/whoopsql/).
+
 [English](README.md)
 
 ![orders tablosundaki 48.200 satırın hepsi siliniyor, Geri al ile geri geliyor](docs/media/undo.gif)

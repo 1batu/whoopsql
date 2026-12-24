@@ -7,7 +7,8 @@
 
 WhoopSQL is an open source admin tool for MySQL and MariaDB. Deletes, updates and dropped tables can be undone, and it tells you first when one can't.
 
-<!-- Once the website is published, add here: [Try it in your browser](https://1batu.github.io/whoopsql/) with sample data, nothing to install. -->
+[Try it in your browser](https://1batu.github.io/whoopsql/) with sample data, nothing to install.
+
 [Türkçe](README.tr.md)
 
 ![All 48,200 rows are deleted from the orders table, then Undo brings them back](docs/media/undo.gif)
