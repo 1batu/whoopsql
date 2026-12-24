@@ -17,11 +17,11 @@ export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>, deps: unkn
 }
 
 /** True only once a wait has lasted long enough to deserve an indicator. */
-export function useLate(waiting: boolean) {
+export function useLate(waiting: boolean, after = 150) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => setLate(true), 150);
+    const timer = setTimeout(() => setLate(true), after);
     return () => { clearTimeout(timer); setLate(false); };
   }, [waiting]);
   return waiting && late;

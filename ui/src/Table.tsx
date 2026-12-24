@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Columns3, Copy, Download, CopyPlus, EyeOff, KeyRound, ListFilter, PanelRight, PencilLine, Plus, Save as Disk, Search, SquareTerminal, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ArrowUpRight, Columns3, Copy, Download, CopyPlus, Ellipsis, EyeOff, KeyRound, ListFilter, PanelRight, PencilLine, Plus, Save as Disk, Search, SquarePen, SquareTerminal, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from './Button';
 import { api, ApiError, serverNow, toApiError, type Cell, type Column, type Value, type EditPlan, type RowFilter, type RowsPage, type Sort, type TableDetail, type TableInfo } from './api';
 import { Data } from './Data';
@@ -9,10 +9,11 @@ import { countEdits, isCut, known, noEdits, remove, revert, setCell, toBatch, to
 import { EmptyState, Skeleton } from './Empty';
 import { Export, rowsAsText, type Source } from './Export';
 import { FilterBar, finished, newCond, RAW, toFilter, type Cond, type Conds } from './Filter';
-import { cellText, ROW, type At, type Mark } from './Grid';
+import { cellText, useHeights, type At, type Mark } from './Grid';
 import { errorText, mac, mod, noFill, useText } from './i18n';
 import { giveBack, MenuButton, MenuPanel, type Item, type Spot as Corner } from './Menu';
 import { FIRST, keepSize, Pager, sizeFor, type Spot } from './Pager';
+import { isNarrow, useNarrow } from './narrow';
 import { Discard, Save } from './Save';
 import { useLate } from './useLoad';
 
@@ -23,7 +24,7 @@ export interface Slots { head: HTMLElement | null; wait: HTMLElement | null; too
 export type OpenTable = (db: string, table: string, where?: { column: string; value: string }[]) => void;
 
 interface Ask extends Conds { find: string; filter: RowFilter; sort: Sort[]; spot: Spot }
-interface Loaded { asked: string; stamp: string; page: RowsPage; detail: TableDetail | ApiError }
+interface Loaded { version: number; asked: string; stamp: string; page: RowsPage; detail: TableDetail | ApiError }
 interface Editing { id: string; column: string; text: string; base: ReturnType<typeof known> }
 const EVERYTHING: RowFilter = { filters: [], match: 'and' };
 
@@ -55,13 +56,15 @@ function nowFor(type: string) {
 }
 
 interface Props {
-  db: string; name: string; where?: { column: string; value: string }[]; active: boolean; version: number; undone: Undone | null; info?: TableInfo; slots: Slots;
+  db: string; name: string; where?: { column: string; value: string }[]; active: boolean; version: number; changed: number; undone: Undone | null; info?: TableInfo; slots: Slots;
   onQuery: (db: string, sql: string) => void; onTable: OpenTable; onKeep: () => void; details: boolean; onDetails: (open: boolean) => void; panelWidth: number; onPanelWidth: (width: number) => void;
   edits: Edits; onEdits: (change: (e: Edits) => Edits) => void; onSaved: () => void;
 }
 
-export function TableView({ db, name, where, active, version, undone, info, slots, onQuery, onTable, onKeep, details, onDetails, panelWidth, onPanelWidth, edits, onEdits, onSaved }: Props) {
+export function TableView({ db, name, where, active, version, changed, undone, info, slots, onQuery, onTable, onKeep, details, onDetails, panelWidth, onPanelWidth, edits: given, onEdits, onSaved }: Props) {
   const t = useText();
+  const { ROW } = useHeights();
+  const phone = useNarrow();
   const [tab, setTab] = useState<'rows' | 'structure'>('rows');
   const [draft, setDraft] = useState<Conds>(() => ({ match: 'and', conds: (where ?? []).map((w) => ({ ...newCond(w.column), value: w.value })) }));
   const [find, setFind] = useState('');
@@ -77,6 +80,9 @@ export function TableView({ db, name, where, active, version, undone, info, slot
   const [back, setBack] = useState<{ rows: Set<number>; wait: number }>();
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<Editing | null>(null);
+  /** What was just saved stays laid over the old rows until the new ones are here. */
+  const [kept, setKept] = useState<Edits | null>(null);
+  const edits = kept ?? given;
   const [saving, setSaving] = useState<EditPlan | null>(null);
   const [dropping, setDropping] = useState(false);
   const [entry, setEntry] = useState(0);
@@ -93,7 +99,14 @@ export function TableView({ db, name, where, active, version, undone, info, slot
   const asked = JSON.stringify([ask, size]);
   const filterKey = JSON.stringify(ask.filter);
   const fresh = loaded?.asked === asked && loaded.stamp === stamp;
-  const slow = useLate(active && !fresh && loaded?.asked !== asked && !error);
+  // Something was written since these rows were read.
+  const stale = !!loaded && loaded.version < changed;
+  // An undo says that it is working until its button turns green, and until then the old rows are no lie.
+  const slow = useLate(active && !fresh && (stale || loaded?.asked !== asked) && !error, stale && undone?.version === version ? Math.max(150, undone.lit - performance.now()) : 150);
+  // Whoever is looking at the table when it changes keeps the rows for that short moment, so nothing blinks. Whoever comes back to it never sees them.
+  const watching = useRef(false);
+  useEffect(() => { if (!active) watching.current = false; else if (!stale) watching.current = true; });
+  const old = stale && (slow || !watching.current);
 
   useEffect(() => {
     // Tabs in the background wait until they are looked at.
@@ -117,8 +130,9 @@ export function TableView({ db, name, where, active, version, undone, info, slot
         // Walking back from the end reaches the first page without having counted.
         const next = { ...ask, spot: { ...ask.spot, n: 1 } };
         setAsk(next);
-        setLoaded({ asked: JSON.stringify([next, size]), stamp, page, detail });
-      } else setLoaded({ asked, stamp, page, detail });
+        setLoaded({ asked: JSON.stringify([next, size]), stamp, version, page, detail });
+      } else setLoaded({ asked, stamp, version, page, detail });
+      setKept(null);
       setError(null);
     }, (x) => {
       if (mine.signal.aborted) return;
@@ -279,7 +293,7 @@ export function TableView({ db, name, where, active, version, undone, info, slot
   const attemptCopy = (work: () => Promise<void>) => { setNotice(null); work().catch((e) => setNotice(toApiError(e))); };
   const copyRows = () => attemptCopy(async () => navigator.clipboard.writeText(await rowsAsText({ ...source, filter: EVERYTHING }, chosen, 'csv')));
 
-  const waiting = countEdits(edits);
+  const waiting = countEdits(given);
   /** A whole number that JavaScript holds exactly goes as a number, so the SQL reads `id = 1007`. Anything else stays text. */
   const keyValue = (v: Cell, column: string) => (kindOf(column) === 'number' && Number.isSafeInteger(Number(v)) && String(Number(v)) === v ? Number(v) : v);
   /** The row as the server gave it, under the changes. */
@@ -352,7 +366,8 @@ export function TableView({ db, name, where, active, version, undone, info, slot
   }
   function startEdit(r: number, col: number) {
     const column = page!.columns[col];
-    if (whyNot([r], column)) return false;
+    // On a phone the keyboard would cover the cell, and the panel has room for the field.
+    if (isNarrow() || whyNot([r], column)) return false;
     const v = rows[r][col];
     const text = v === null ? '' : String(v);
     // One line cannot hold these. The panel has a field of the right kind.
@@ -380,7 +395,8 @@ export function TableView({ db, name, where, active, version, undone, info, slot
     change((e) => ({ ...e, inserts: [{ id, values: {} }, ...e.inserts] }));
     setSel(new Set([id]));
     const first = detail!.columns.find((c) => !/auto_increment|generated/i.test(c.extra) && layout.some((o) => o.shown && o.name === c.name));
-    if (first) setEditing({ id, column: first.name, text: '', base: { key: [], original: {} } });
+    if (isNarrow()) onDetails(true);
+    else if (first) setEditing({ id, column: first.name, text: '', base: { key: [], original: {} } });
   }
   const chosenRows = () => [...picked].sort((a, b) => a - b);
   function duplicate() {
@@ -504,6 +520,9 @@ export function TableView({ db, name, where, active, version, undone, info, slot
     document.getElementById('filter-toggle')?.focus();
   }
 
+  /** The buttons a phone has no room for are still there, only not seen. */
+  const press = (id: string) => document.getElementById(id)?.click();
+
   const total = exact ?? estimate;
   const summary = exact !== null ? t.rows(exact) : estimate !== null ? t.aboutRows(estimate) : '';
   const view = tab === 'rows' && !error ? page : undefined;
@@ -516,7 +535,7 @@ export function TableView({ db, name, where, active, version, undone, info, slot
         <>
           <div className="title">
             <b title={name}>{name}</b>
-            <small>
+            <small className={old ? 'unseen' : ''}>
               {[summary, filtered && t.filtered].filter(Boolean).join(', ')}
               {exact === null && page && <button className="plain" disabled={counting} aria-busy={counting} onClick={countRows}>{counting ? t.counting : t.count}</button>}
             </small>
@@ -544,9 +563,21 @@ export function TableView({ db, name, where, active, version, undone, info, slot
         <>
           {editable && <button id="add-row" aria-label={t.addRow} title={t.addRow} onClick={addRow}><Plus size={18} /></button>}
           <button id="filter-toggle" className={filtered ? 'live' : ''} aria-expanded={filterOpen} aria-label={t.filter} title={`${t.filter}, F, ${mod('F')}`} onClick={() => { setTab('rows'); toggleFilter(); }}><ListFilter size={18} /></button>
-          <MenuButton label={t.columns} title={t.columns} className={layout.some((o) => !o.shown) ? 'live' : ''} items={layout.map((o) => ({ text: o.name, checked: o.shown, many: true, run: () => show(o.name, !o.shown) }))}><Columns3 size={18} /></MenuButton>
+          <MenuButton id="columns" label={t.columns} title={t.columns} className={layout.some((o) => !o.shown) ? 'live' : ''} items={layout.map((o) => ({ text: o.name, checked: o.shown, many: true, run: () => show(o.name, !o.shown) }))}><Columns3 size={18} /></MenuButton>
           <button id="export" aria-label={t.export} title={t.export} disabled={!page} onClick={() => setExporting(true)}><Download size={18} /></button>
-          <button aria-label={t.openInQuery} title={t.openInQuery} onClick={() => onQuery(db, `SELECT * FROM \`${name.replaceAll('`', '``')}\` LIMIT 100`)}><SquareTerminal size={18} /></button>
+          <button id="open-query" aria-label={t.openInQuery} title={t.openInQuery} onClick={() => onQuery(db, `SELECT * FROM \`${name.replaceAll('`', '``')}\` LIMIT 100`)}><SquareTerminal size={18} /></button>
+          {phone && (
+            <MenuButton
+              label={t.moreActions}
+              items={[
+                ...(editable ? [{ text: t.addRow, icon: Plus, run: () => press('add-row') }] : []),
+                { text: t.columns, icon: Columns3, run: () => press('columns') },
+                { text: t.export, icon: Download, disabled: !page, run: () => press('export') },
+                { text: t.openInQuery, icon: SquareTerminal, run: () => press('open-query') },
+                { text: t.newQuery, icon: SquarePen, run: () => onQuery(db, '') },
+              ]}
+            ><Ellipsis size={18} /></MenuButton>
+          )}
         </>, slots.tools)}
 
       {tab === 'rows' && names.length > 0 && (
@@ -563,7 +594,7 @@ export function TableView({ db, name, where, active, version, undone, info, slot
       {tab === 'rows' && error && (
         <EmptyState title={t.notLoaded} text={errorText(t, error)}><button className="btn second" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>{t.retry}</button></EmptyState>
       )}
-      <div className="body" hidden={tab !== 'rows' || !!error} style={{ '--lit': `${back?.wait ?? 0}ms` } as CSSProperties}>
+      <div className={old ? 'body old' : 'body'} hidden={tab !== 'rows' || !!error} style={{ '--lit': `${back?.wait ?? 0}ms` } as CSSProperties}>
       {tab === 'rows' && slow && <Skeleton />}
       {view && (
         <Data
@@ -582,16 +613,17 @@ export function TableView({ db, name, where, active, version, undone, info, slot
       )}
       </div>
       {tab === 'structure' && loaded?.detail instanceof ApiError && <p className="bad line" role="alert">{errorText(t, loaded.detail)}</p>}
-      {tab === 'structure' && detail && <Structure detail={detail} onTable={onTable} />}
+      {tab === 'structure' && slow && <Skeleton />}
+      {tab === 'structure' && detail && !old && <Structure detail={detail} onTable={onTable} />}
 
-      {tab === 'rows' && page && !error && <Pager page={page} spot={ask.spot} size={size} total={total} exact={exact !== null} onGo={go} onCount={countRows} onSize={resize} />}
+      {tab === 'rows' && page && !error && <div className={old ? 'unseen' : ''}><Pager page={page} spot={ask.spot} size={size} total={total} exact={exact !== null} onGo={go} onCount={countRows} onSize={resize} /></div>}
       {menu && <MenuPanel label={name} at={menu.at} items={menu.items} onClose={(refocus) => { setMenu(null); if (refocus) giveBack(menu.from); }} />}
       {saving && (
         <Save
           db={db} name={name} edits={edits} plan={saving} onClose={() => setSaving(null)}
           onEdits={(e) => { settle(e); onSaved(); }}
           onAgain={(e) => { settle(e); onSaved(); planSave(e).catch((x) => setNotice(toApiError(x))); }}
-          onSaved={(r) => { settle(noEdits); if (r.historyMissing) setNotice(new ApiError(0, 'unrecorded')); onSaved(); }}
+          onSaved={(r) => { setKept(edits); settle(noEdits); if (r.historyMissing) setNotice(new ApiError(0, 'unrecorded')); onSaved(); }}
         />
       )}
       {dropping && <Discard n={waiting} onDiscard={() => settle(noEdits)} onClose={() => setDropping(false)} />}

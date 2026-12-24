@@ -2,9 +2,10 @@ import { memo, useEffect, useId, useMemo, useRef, useState, type ClipboardEvent,
 import { ArrowDown, ArrowUp, ArrowUpRight, KeyRound } from 'lucide-react';
 import type { Cell, Shape as Kind, Sort } from './api';
 import { noFill, useText } from './i18n';
+import { useNarrow } from './narrow';
 
-export const ROW = 32;
-export const HEAD = 42;
+/** The heights of a row and of the names above them. A finger needs more than a mouse. */
+export const useHeights = () => (useNarrow() ? { ROW: 44, HEAD: 44 } : { ROW: 32, HEAD: 42 });
 const EXTRA = 12;
 const PAD = 14;
 const SIDE = 10;
@@ -75,6 +76,7 @@ const GridRow = memo(function GridRow({ id, r, row, shape, names, mark, edit, no
   onOpen: (row: number, c: number) => void; onFollow: (row: number, c: number) => void;
 }) {
   const t = useText();
+  const { ROW, HEAD } = useHeights();
   return (
     <div
       role="row" aria-rowindex={r + 2} aria-selected={picked} style={{ top: HEAD + r * ROW }}
@@ -126,7 +128,7 @@ interface Props {
   sort?: Sort[];
   onSort?: (column: string, more: boolean) => void;
   onFollow?: (r: number, column: number) => void;
-  onMenu?: (e: MouseEvent, at: At | null, column: number) => void;
+  onMenu?: (e: { currentTarget: EventTarget; clientX: number; clientY: number }, at: At | null, column: number) => void;
   onCopyRows?: () => void;
   /** Rows that undo has just brought back. */
   back?: Set<number>;
@@ -138,6 +140,8 @@ interface Props {
 
 export function Grid({ label, columns, order, types, kinds, marks: rowMarks, editing, onEdit, onDelete, keys, links, rows, cur, onCur, sel, onSel, onOpen, onPeek, sort, onSort, onFollow, onMenu, onCopyRows, back, place, top }: Props) {
   const t = useText();
+  const narrow = useNarrow();
+  const { ROW, HEAD } = useHeights();
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
   const anchor = useRef(0);
@@ -254,26 +258,54 @@ export function Grid({ label, columns, order, types, kinds, marks: rowMarks, edi
     e.preventDefault();
   }
 
-  const cellAt = (e: MouseEvent) => {
-    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-r]')?.dataset;
+  const cellAt = (target: EventTarget) => {
+    const at = (target as HTMLElement).closest<HTMLElement>('[data-r]')?.dataset;
     return at && { r: Number(at.r), c: Number(at.c) };
   };
+  const press = useRef<{ x: number; y: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const touched = useRef(false);
+  const held = useRef(false);
+  const letGo = () => { clearTimeout(press.current?.timer); press.current = null; };
+  useEffect(() => letGo, []);
   function onDown(e: PointerEvent) {
-    const at = cellAt(e);
+    held.current = false;
+    touched.current = e.pointerType === 'touch';
+    if (touched.current) {
+      // A finger that comes down may be about to scroll, so choosing waits for the tap. Not every phone reports a long press, so it is timed here.
+      letGo();
+      const { target, clientX, clientY } = e;
+      press.current = { x: clientX, y: clientY, timer: setTimeout(() => { held.current = true; menuAt(target as HTMLElement, clientX, clientY); }, 450) };
+      return;
+    }
+    const at = cellAt(e.target);
     if (e.button !== 0 || !at || (e.target as HTMLElement).closest('button')) return;
     if (e.shiftKey) e.preventDefault();
     box.current!.focus();
     choose(at.r, at.c, e, true);
   }
+  function onMove(e: PointerEvent) {
+    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > 10) letGo();
+  }
+  function onClick(e: MouseEvent) {
+    const at = cellAt(e.target);
+    if (held.current || !at || (e.target as HTMLElement).closest('button, input')) return;
+    if (touched.current) choose(at.r, at.c, e, true);
+    // There is no room for the row beside the table.
+    if (narrow) onPeek();
+  }
   function onContext(e: MouseEvent) {
     if (!onMenu) return;
-    const at = cellAt(e);
-    const head = (e.target as HTMLElement).closest<HTMLElement>('[data-col]')?.dataset.col;
-    if (!at && head === undefined) return;
-    e.preventDefault();
+    if (touched.current) e.preventDefault();
+    else if (menuAt(e.target as HTMLElement, e.clientX, e.clientY)) e.preventDefault();
+  }
+  function menuAt(target: HTMLElement, clientX: number, clientY: number) {
+    const at = cellAt(target);
+    const head = target.closest<HTMLElement>('[data-col]')?.dataset.col;
+    if (!onMenu || !at && head === undefined) return false;
     if (at && !sel?.has(at.r)) choose(at.r, at.c, { shiftKey: false }, false);
     else if (at) onCur(at);
-    onMenu(e, at ?? null, at ? shown[at.c] : Number(head));
+    onMenu({ currentTarget: box.current!, clientX, clientY }, at ?? null, at ? shown[at.c] : Number(head));
+    return true;
   }
 
   function onGrip(e: PointerEvent<HTMLElement>, x: Shape) {
@@ -292,7 +324,8 @@ export function Grid({ label, columns, order, types, kinds, marks: rowMarks, edi
     <div
       ref={box} className="grid" role="grid" aria-label={label} tabIndex={0} aria-multiselectable={!!onSel}
       aria-rowcount={rows.length + 1} aria-colcount={shape.length} aria-activedescendant={visible ? `${id}-${cur.r}-${cur.c}` : undefined}
-      onKeyDown={onKey} onCopy={onCopy} onPointerDown={onDown} onContextMenu={onContext}
+      onKeyDown={onKey} onCopy={onCopy} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={letGo} onPointerCancel={letGo}
+      onClickCapture={(e) => { if (held.current) { e.preventDefault(); e.stopPropagation(); } }} onClick={onClick} onContextMenu={onContext}
       onScroll={(e) => setFirst(Math.floor(e.currentTarget.scrollTop / ROW))}
     >
       <div className="grid-head" role="row" aria-rowindex={1} style={{ width }}>

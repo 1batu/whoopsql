@@ -121,7 +121,7 @@ export function FilterBar({ open, table, columns, draft: d, applied, error, sql,
                 <span className="state" role="img" aria-label={state ? t[state === 'live' ? 'applied' : 'notApplied'] : undefined} aria-hidden={!state} title={state ? t[state === 'live' ? 'applied' : 'notApplied'] : undefined}>
                   {state === 'live' ? <Check size={16} /> : state && <i />}
                 </span>
-                <input type="checkbox" checked={c.on} aria-label={t.useCond} title={`${t.useCond}, ${mod('B')}`} onChange={(e) => set(c.id, { on: e.target.checked })} />
+                <label className="use"><input type="checkbox" checked={c.on} aria-label={t.useCond} title={`${t.useCond}, ${mod('B')}`} onChange={(e) => set(c.id, { on: e.target.checked })} /></label>
                 <MenuButton
                   className="pop" label={`${t.colName}, ${nameOf(c.column)}`} search={t.searchColumn}
                   items={[

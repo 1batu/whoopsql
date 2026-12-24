@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Trash2, Undo2 } from 'lucide-react';
+import { Trash2, Undo2, X } from 'lucide-react';
 import { api, toApiError, type ApiError, type Change, type OldRows, type Session } from './api';
 import { Button } from './Button';
-import { Grid, HEAD, ROW, type At } from './Grid';
+import { Grid, useHeights, type At } from './Grid';
 import { dayText, errorText, fullTime, reasonText, timeText, useText, type Text } from './i18n';
 import { EmptyState, Skeleton } from './Empty';
+import { useBack } from './back';
+import { useNarrow } from './narrow';
 import { useLate } from './useLoad';
 import { Conflict, UndoError, useUndo, Warnings, type OnUndone } from './useUndo';
 
@@ -24,6 +26,7 @@ interface Props { session: Session; active: boolean; start?: string; version: nu
 
 export function History({ session, active, start, version, onUndone, onRefresh }: Props) {
   const t = useText();
+  const narrow = useNarrow();
   const [list, setList] = useState<Change[] | null>(null);
   const [end, setEnd] = useState(false);
   const [seen, setSeen] = useState('');
@@ -71,6 +74,7 @@ export function History({ session, active, start, version, onUndone, onRefresh }
 
   const at = list?.findIndex((c) => c.id === picked) ?? -1;
   const change = at >= 0 ? list![at] : undefined;
+  useBack(active && !!change, () => setPicked(null));
 
   function pick(i: number) {
     const c = list![Math.max(0, Math.min(list!.length - 1, i))];
@@ -100,7 +104,7 @@ export function History({ session, active, start, version, onUndone, onRefresh }
       <div
         ref={box} className="history" role="listbox" aria-label={t.history} tabIndex={0}
         aria-activedescendant={change && `change-${change.id}`} onKeyDown={onKey}
-        onFocus={(e) => { if (e.target === e.currentTarget && at < 0 && list?.length) setPicked(list[0].id); }}
+        onFocus={(e) => { if (!narrow && e.target === e.currentTarget && at < 0 && list?.length) setPicked(list[0].id); }}
         onScroll={(e) => { const el = e.currentTarget; if (el.scrollTop + el.clientHeight > el.scrollHeight - 400) more(); }}
       >
         {!list && slow && <Skeleton />}
@@ -112,7 +116,7 @@ export function History({ session, active, start, version, onUndone, onRefresh }
             {items.map((c) => (
               <div
                 key={c.id} id={`change-${c.id}`} role="option" aria-selected={c.id === picked}
-                className={c.id === picked ? 'event now' : 'event'} onPointerDown={(e) => { if (e.button === 0) setPicked(c.id); }}
+                className={c.id === picked ? 'event now' : 'event'} onPointerDown={(e) => { if (e.button === 0 && !narrow) setPicked(c.id); }} onClick={() => setPicked(c.id)}
               >
                 <time dateTime={c.at}>{timeText(t, c.at, true)}</time>
                 <span className="what" title={c.sql}>{t.did(c.kind, c.table, c.rows, c.sql)}</span>
@@ -124,15 +128,16 @@ export function History({ session, active, start, version, onUndone, onRefresh }
         ))}
         {error && <p className="bad pad" role="alert">{errorText(t, error)} <button className="plain" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>{t.retry}</button></p>}
       </div>
-      <aside
+      {(!narrow || change) && <aside
         ref={panel} className="details wide" tabIndex={-1} aria-label={t.details}
         onKeyDown={(e) => { if (e.key === 'Escape') box.current?.focus(); }}
       >
+        {narrow && <button className="x" aria-label={t.close} onClick={() => setPicked(null)}><X size={18} /></button>}
         {change
           ? <Reader key={change.id} change={change} original={list!.find((c) => c.id === change.undoOf)} version={version}
               onUndone={onUndone} onRefresh={onRefresh} onShow={(id) => pick(list!.findIndex((c) => c.id === id))} />
           : !!list?.length && <p className="quiet">{t.pickChange}</p>}
-      </aside>
+      </aside>}
     </div>
   );
 }
@@ -222,6 +227,7 @@ function Reader({ change, original, version, onUndone, onRefresh, onShow }: Read
 /** The rows of the backup, as they were before the change. */
 function OldValues({ id }: { id: string }) {
   const t = useText();
+  const { ROW, HEAD } = useHeights();
   const [data, setData] = useState<OldRows | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [cur, setCur] = useState<At | null>(null);

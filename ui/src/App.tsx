@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKey } from 'react';
 import wordmark from './assets/whoopsql.svg?raw';
-import { ChevronsUpDown, Database, DoorOpen, Eye, PanelLeft, PanelRight, Download, History as Clock, Plus, Save as Disk, Languages, ListFilter, LockOpen, LogOut, RefreshCw, Settings as Gear, SquarePen, SquareTerminal, SunMoon, Table2 } from 'lucide-react';
+import { ChevronsUpDown, Database, DoorOpen, Eye, PanelLeft, PanelRight, Download, History as Clock, Plus, Save as Disk, Search, Languages, ListFilter, LockOpen, LogOut, RefreshCw, Settings as Gear, SquarePen, SquareTerminal, SunMoon, Table2 } from 'lucide-react';
 import { api, setSignedOutHandler, toApiError, type ApiError, type Auth, type Session, type TableInfo } from './api';
 import { Connect, SignIn } from './Connect';
 import { countEdits, noEdits, type Edits } from './edits';
@@ -9,7 +9,9 @@ import { Timeline } from './Timeline';
 import { EmptyState } from './Empty';
 import { History } from './History';
 import { detailsKey, errorText, findKey, mac, TextContext, texts, useText, type Lang } from './i18n';
+import { useBack } from './back';
 import { MenuButton } from './Menu';
+import { useNarrow } from './narrow';
 import { Palette, type Command } from './Palette';
 import { Query } from './Query';
 import { Settings, type Look } from './Settings';
@@ -79,12 +81,19 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
   const t = useText();
   const [work, setWork] = useState(() => readWork(database, `${session.user} ${session.server}`));
   const { db, tabs, active } = work;
-  const [version, setVersion] = useState(0);
+  /** Rows read before the version in `changed` may no longer be true. A plain refresh changes nothing. */
+  const [{ version, changed }, setVersion] = useState({ version: 0, changed: 0 });
   const [undone, setUndone] = useState<Undone | null>(null);
   const [locked, setLocked] = useState<number[]>([]);
   const [side, setSide] = useStored('side', '232');
-  const [details, setDetails] = useStored('details', 'off');
-  const [listOpen, setListOpen] = useStored('list', 'on');
+  // On a phone these two cover the table, so they open only when asked for and what was chosen on a wide screen is kept.
+  const narrow = useNarrow();
+  const wide = { details: useStored('details', 'off'), list: useStored('list', 'on') };
+  const over = { details: useState('off'), list: useState(tabs.length ? 'off' : 'on') };
+  const [details, setDetails] = (narrow ? over : wide).details;
+  const [listOpen, setListOpen] = (narrow ? over : wide).list;
+  useEffect(() => over.details[1]('off'), [active]);
+  useBack(listOpen === 'on', () => setListOpen('off'));
   const toggleList = () => setListOpen(listOpen === 'on' ? 'off' : 'on');
   const [singleKeys, setSingleKeys] = useStored('singleKeys', 'on');
   const [leaveError, setLeaveError] = useState<ApiError | null>(null);
@@ -179,14 +188,15 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
       return { ...w, tabs: rest, active: w.active === id ? rest[Math.min(at, rest.length - 1)]?.id ?? 0 : w.active };
     });
   }
-  const refresh = () => setVersion((v) => v + 1);
+  const refresh = () => setVersion((v) => ({ ...v, version: v.version + 1 }));
+  const wrote = () => setVersion((v) => ({ version: v.version + 1, changed: v.version + 1 }));
   const label = (x: Tab) => (x.table === null ? (x.history ? t.history : t.queryTab(x.n)) : x.db === db ? x.table : `${x.db}.${x.table}`);
 
   /** On a table this shows its own past below it. Anywhere else it opens the whole history. */
-  const pastKey = () => { if (tab?.table != null) setPast(!past); else openHistory(); };
+  const pastKey = () => { if (tab?.table != null && !narrow) setPast(!past); else openHistory(); };
 
-  const keyState = useRef({ work, refresh, openQuery, pastKey, show, details, toggleList, singleKeys, close });
-  keyState.current = { work, refresh, openQuery, pastKey, show, details, toggleList, singleKeys, close };
+  const keyState = useRef({ work, refresh, openQuery, pastKey, show, details, setDetails, toggleList, singleKeys, close });
+  keyState.current = { work, refresh, openQuery, pastKey, show, details, setDetails, toggleList, singleKeys, close };
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const now = keyState.current;
@@ -199,7 +209,7 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
           if ((document.activeElement as HTMLElement | null)?.closest('.data')) (document.activeElement as HTMLElement).blur();
           if (!document.querySelector('dialog[open]')) setTimeout(() => document.getElementById('save')?.click());
         } else if (e.key === 'r') now.refresh();
-        else setDetails(now.details === 'on' ? 'off' : 'on');
+        else now.setDetails(now.details === 'on' ? 'off' : 'on');
         return;
       }
       const filter = document.getElementById('filter-toggle');
@@ -228,6 +238,7 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
   }, []);
 
   function onListKey(e: ReactKey) {
+    if (e.key === 'Escape' && narrow) toggleList();
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
     const all = [...nav.current!.querySelectorAll<HTMLElement>('li button')];
     const at = all.indexOf(document.activeElement as HTMLElement);
@@ -246,7 +257,7 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
 
   const exposed = session.encrypted === false && session.remote;
   const problem = leaveError ?? databases.error ?? tables.error;
-  const onUndone = (inDb: string, table: string, lit: number) => { setUndone({ version: version + 1, db: inDb, table, lit, wait: Math.max(0, lit - performance.now()) }); refresh(); };
+  const onUndone = (inDb: string, table: string, lit: number) => { setUndone({ version: version + 1, db: inDb, table, lit, wait: Math.max(0, lit - performance.now()) }); wrote(); };
   const [panelWidth, setPanelWidth] = useStored('panel', '320');
   const panel = { panelWidth: Number(panelWidth) || 320, onPanelWidth: (w: number) => setPanelWidth(String(w)), details: details === 'on', onDetails: (open: boolean) => setDetails(open ? 'on' : 'off') };
   const list = listOf(db);
@@ -292,7 +303,7 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
           {list?.length === 0 && <p className="quiet">{t.noTables}</p>}
           {groups.map(([title, items], g) => (g === 0 || items.length > 0) && (
             <section key={title}>
-              <h2>{title}{g === 0 && <button aria-label={t.find} onClick={() => setDialog('find')}><kbd>{findKey}</kbd></button>}</h2>
+              <h2>{title}{g === 0 && <button aria-label={t.find} onClick={() => setDialog('find')}>{narrow ? <Search size={18} /> : <kbd>{findKey}</kbd>}</button>}</h2>
               <ul>
                 {items.map((x) => (
                   <li key={x.name}>
@@ -300,7 +311,7 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
                       className={'t' + (x.name === current ? ' on' : '') + (undone?.db === db && undone.table === x.name ? ' back' : '')}
                       style={undone ? { animationDelay: `${undone.wait}ms` } : undefined}
                       aria-current={x.name === current ? 'page' : undefined} tabIndex={x.name === tabStop ? 0 : -1} title={x.name}
-                      onClick={() => openTable(x.name, false)} onDoubleClick={() => openTable(x.name, true)}
+                      onClick={() => { openTable(x.name, false); if (narrow) setListOpen('off'); }} onDoubleClick={() => openTable(x.name, true)}
                     >{isView(x) ? <Eye size={16} /> : <Table2 size={16} />}<span>{x.name}</span><small>{isView(x) || x.rowsEstimate === null ? '' : t.num(x.rowsEstimate)}</small></button>
                   </li>
                 ))}
@@ -311,14 +322,16 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
         <Split label={t.listWidth} value={Number(side) || 232} min={168} max={480} onChange={(v) => setSide(String(v))} onShut={toggleList} />
       </aside>
 
+      {narrow && listOpen === 'on' && <button className="shade" aria-label={t.close} onClick={toggleList} />}
+
       <header>
         <div className="tools"><button aria-label={t.keyWords.list} title={`${t.keyWords.list}, L`} className="pane-toggle" aria-pressed={listOpen === 'on'} onClick={toggleList}><PanelLeft size={18} /></button></div>
         <div ref={headSlot} className="slot">{tab?.table === null && <div className="title"><b>{label(tab)}</b>{!tab.history && <small>{tab.db}</small>}</div>}</div>
         <div ref={waitSlot} className="slot-wait" />
         <div className="tools">
           <div ref={toolSlot} className="slot" />
-          <button aria-label={t.history} title={`${t.history}, H`} aria-pressed={tab?.table === null ? !!tab.history : past && !!tab} onClick={pastKey}><Clock size={18} /></button>
-          <button aria-label={t.newQuery} title={`${t.newQuery}, N`} disabled={!known} onClick={() => openQuery(db)}><SquarePen size={18} /></button>
+          <button aria-label={t.history} title={`${t.history}, H`} aria-pressed={tab?.table === null ? !!tab.history : past && !!tab && !narrow} onClick={pastKey}><Clock size={18} /></button>
+          <button id="new-query" aria-label={t.newQuery} title={`${t.newQuery}, N`} disabled={!known} onClick={() => openQuery(db)}><SquarePen size={18} /></button>
           <button aria-label={t.keyWords.details} title={`${t.keyWords.details}, ${detailsKey}`} className="pane-toggle" aria-pressed={panel.details} onClick={() => panel.onDetails(!panel.details)}><PanelRight size={18} /></button>
         </div>
       </header>
@@ -328,25 +341,25 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
         active={active} onShow={show} onClose={(id) => close(id)} onKeep={keepTab}
       />
 
-      <main className={past && tab?.table != null ? 'past' : ''}>
+      <main className={past && !narrow && tab?.table != null ? 'past' : ''}>
         {problem && <p className="bad line" role="alert">{errorText(t, problem)} <button className="plain" onClick={() => { setLeaveError(null); refresh(); }}>{t.retry}</button></p>}
         <div className="panes">
           {tabs.map((x) => (
             <div key={x.id} role="tabpanel" aria-labelledby={`tab-${x.id}`} className={x.id === active ? 'pane' : 'pane away'}>
               {x.table !== null
                 ? <TableView
-                    key={`${x.db}/${x.table}/${x.turn ?? 0}`} db={x.db} name={x.table} where={x.where} active={x.id === active} version={version} undone={undone} slots={slots}
-                    info={listOf(x.db)?.find((y) => y.name === x.table)} onQuery={openQuery} onTable={follow} onKeep={() => keepTab(x.id)} {...panel}
-                    edits={x.edits ?? noEdits} onSaved={refresh}
+                    key={`${x.db}/${x.table}/${x.turn ?? 0}`} db={x.db} name={x.table} where={x.where} active={x.id === active} version={version} changed={changed} undone={undone} slots={slots}
+                    info={listOf(x.db)?.find((y) => y.name === x.table)} onQuery={openQuery} onTable={follow} onKeep={() => keepTab(x.id)} {...panel} details={panel.details && (!narrow || x.id === active)}
+                    edits={x.edits ?? noEdits} onSaved={wrote}
                     onEdits={(f) => setWork((w) => ({ ...w, tabs: w.tabs.map((y) => (y.id === x.id && y.table !== null ? { ...y, edits: f(y.edits ?? noEdits) } : y)) }))}
                   />
                 : x.history
                 ? <History session={session} start={shownChange} active={x.id === active} version={version} onUndone={onUndone} onRefresh={refresh} />
                 : <Query
-                    db={x.db} tables={listOf(x.db)} initial={x.sql} {...panel}
+                    db={x.db} tables={listOf(x.db)} initial={x.sql} {...panel} details={panel.details && (!narrow || x.id === active)}
                     onText={(sql) => setWork((w) => ({ ...w, tabs: w.tabs.map((y) => (y.id === x.id ? { ...y, sql } as Tab : y)) }))}
                     onLock={(on) => setLocked((l) => (on ? [...l.filter((i) => i !== x.id), x.id] : l.filter((i) => i !== x.id)))}
-                    onChanged={refresh}
+                    onChanged={wrote}
                   />}
             </div>
           ))}
@@ -356,8 +369,8 @@ function Workspace({ session, database, look, canSignOut, onLeave }: { session: 
             </EmptyState>
           )}
         </div>
-        {past && tab?.table != null && <Timeline key={`${tab.db}/${tab.table}`} db={tab.db} table={tab.table} version={version} onUndone={onUndone} onRefresh={refresh} onAll={openHistory} />}
-        {!(tab?.table === null ? tab.history : past && tab) && <div className="floor"><UndoBar session={session} version={version} onUndone={onUndone} /></div>}
+        {past && !narrow && tab?.table != null && <Timeline key={`${tab.db}/${tab.table}`} db={tab.db} table={tab.table} version={version} onUndone={onUndone} onRefresh={refresh} onAll={openHistory} />}
+        {!(tab?.table === null ? tab.history : past && tab && !narrow) && <div className="floor"><UndoBar session={session} version={version} onUndone={onUndone} /></div>}
       </main>
 
       {leaving !== null && <Discard label={leaving === 'out' ? t.discardSignOut : leaving === 'all' ? t.discardDisconnect : undefined} n={typeof leaving === 'string' ? unsaved : editsOf(tabs.find((x) => x.id === leaving)!)} onDiscard={() => (typeof leaving === 'string' ? leave(leaving === 'out') : close(leaving, true))} onClose={() => setLeaving(null)} />}

@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { Search, X } from 'lucide-react';
+import { Ellipsis, Search, X } from 'lucide-react';
 import type { Cell } from './api';
 import { Field, ReadOnly, type FieldSource, type LoadFull } from './Fields';
 import { Grid, type At } from './Grid';
 import { noFill, useText } from './i18n';
+import { useBack } from './back';
+import { useNarrow } from './narrow';
 import { Split } from './Split';
 
 interface Props extends Omit<ComponentProps<typeof Grid>, 'cur' | 'onCur' | 'onOpen' | 'onPeek'> {
@@ -29,6 +31,7 @@ export function Data({ details, onDetails, panelWidth, onPanelWidth, lost, lostN
   const { columns, rows, types, sel, editing } = grid;
   const order = grid.order ?? columns.map((_, i) => i);
   const t = useText();
+  const narrow = useNarrow();
   const [chosen, setChosen] = useState<{ id: string; at: At; place?: string } | null>(null);
   const [left, setLeft] = useState<{ id: string; row: Cell[] | null } | null>(null);
   const [wanted, setWanted] = useState('');
@@ -69,14 +72,17 @@ export function Data({ details, onDetails, panelWidth, onPanelWidth, lost, lostN
     if (sel?.size && !(cur && sel.has(cur.r))) setCur({ r: Math.min(...sel), c: cur?.c ?? 0 });
   }, [sel]);
 
+  // On a phone the panel covers the table, so it waits for a row.
+  const shown = details && (narrow ? cur || kept : rows.length > 0 || asking || kept);
+  useBack(!!shown, () => onDetails(false));
   const many = !!cur && !!fields && !fields.closed && !!sel && sel.size > 1 && sel.has(cur.r);
   const chosenRows = !cur ? [] : many ? [...sel].sort((a, b) => a - b) : [cur.r];
   // Columns hidden in the table still belong to the row.
   const all = [...order, ...columns.map((_, i) => i).filter((i) => !order.includes(i))].filter((c) => columns[c].toLowerCase().includes(wanted.trim().toLowerCase()));
   return (
     <div className="data" ref={area}>
-      {rows.length > 0 || !children ? <Grid {...grid} cur={cur} onCur={setCur} onOpen={open} onPeek={() => onDetails(!details)} /> : children}
-      {details && (rows.length > 0 || asking || kept) && (
+      {rows.length > 0 || !children ? <Grid {...grid} cur={cur} onCur={setCur} onOpen={open} onPeek={() => onDetails(narrow ? !shown : !details)} /> : children}
+      {shown && (
         <aside
           ref={panel} className="details row" tabIndex={-1} aria-label={t.details}
           onKeyDown={(e) => { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); area.current?.querySelector<HTMLElement>('.grid')?.focus(); } }}
@@ -84,6 +90,7 @@ export function Data({ details, onDetails, panelWidth, onPanelWidth, lost, lostN
           <Split label={t.panelWidth} value={panelWidth} min={240} max={640} flip onChange={onPanelWidth} onShut={() => onDetails(false)} />
           <header>
             <label className="search"><Search size={16} /><input {...noFill} value={wanted} placeholder={t.findField} aria-label={t.findField} spellCheck={false} onChange={(e) => setWanted(e.target.value)} /></label>
+            {narrow && cur && grid.onMenu && <button className="x" aria-label={t.moreActions} onClick={(e) => grid.onMenu!(e, cur, order[cur.c])}><Ellipsis size={18} /></button>}
             <button className="x" aria-label={t.close} title={t.close} onClick={() => onDetails(false)}><X size={16} /></button>
             {fields?.closed && <p className="quiet">{fields.closed}</p>}
             {kept && <p className="part" role="status">{lostNote}</p>}

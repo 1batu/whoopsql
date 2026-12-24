@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { useBack } from './back';
 
 interface Props { label: string; className?: string;
   /** Stays open while work is running. */
@@ -19,6 +20,7 @@ export function Dialog({ label, className, still, onClose, children }: Props) {
     box.current!.classList.add('bye');
     setTimeout(() => { box.current?.close(); onClose(); then?.(); }, 90);
   }
+  useBack(true, () => { if (still) return false; close(); });
   return (
     <dialog
       ref={box} aria-label={label} className={className} onCancel={(e) => { e.preventDefault(); if (!still) close(); }}

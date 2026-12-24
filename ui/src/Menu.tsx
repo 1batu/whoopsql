@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState, type ButtonHTMLAttributes, type Keyb
 import { createPortal } from 'react-dom';
 import { Check, type LucideIcon } from 'lucide-react';
 import { noFill } from './i18n';
+import { useBack } from './back';
+import { isNarrow } from './narrow';
 
 /** A line of text is a heading and null is a separator. */
 export type Item = null | string | {
@@ -32,6 +34,7 @@ export function MenuPanel({ items: every, at, label, search, onClose }: { items:
     onClosed.current = setTimeout(() => onClose(refocus), 90);
   }
 
+  useBack(true, () => close(true));
   useLayoutEffect(() => {
     const el = box.current!;
     el.showPopover();
@@ -42,15 +45,25 @@ export function MenuPanel({ items: every, at, label, search, onClose }: { items:
     if (under + el.offsetHeight > innerHeight - 8) el.style.bottom = `${Math.min(innerHeight - at.top + 6, innerHeight - el.offsetHeight - 8)}px`;
     else el.style.top = `${under}px`;
     (el.querySelector<HTMLElement>('[aria-checked=true]:not([role=menuitemcheckbox])') ?? el.querySelector<HTMLElement>('button:enabled'))?.focus();
-    if (search) {
+    // On a phone the field waits for a tap, or the keyboard would cover the list at once.
+    if (search && !isNarrow()) {
       document.activeElement!.scrollIntoView({ block: 'center' });
       el.querySelector('input')!.focus({ preventScroll: true });
     }
-    const away = (e: PointerEvent) => { if (!el.contains(e.target as Node)) close(false); };
+    const away = (e: PointerEvent) => {
+      if (el.contains(e.target as Node)) return;
+      close(false);
+      if (!isNarrow()) return;
+      // A tap beside the menu only closes it, or it would also open the row under the finger.
+      const tap = new AbortController();
+      addEventListener('click', (c) => { c.preventDefault(); c.stopPropagation(); tap.abort(); }, { capture: true, signal: tap.signal });
+      setTimeout(() => tap.abort(), 600);
+    };
     const gone = () => close(false);
     addEventListener('pointerdown', away, true);
     addEventListener('blur', gone);
-    addEventListener('resize', gone);
+    // There the menu stands at the lower edge by itself, and the keyboard opening for the field also counts as a resize.
+    if (!isNarrow()) addEventListener('resize', gone);
     return () => {
       clearTimeout(onClosed.current);
       removeEventListener('pointerdown', away, true);

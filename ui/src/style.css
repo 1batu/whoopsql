@@ -295,6 +295,8 @@ dialog.wide { width: min(620px, calc(100vw - 48px)); }
 .cond > .bad { grid-column: 3 / -1; padding: 0 11px 7px; overflow-wrap: anywhere; }
 .cond.off :is(.pop, .values, .sql-line) { opacity: .45; }
 .cond .state { display: grid; place-items: center; }
+/* Only a phone needs more room to press than the box itself. */
+.use { display: contents; }
 .state i { width: 7px; height: 7px; border-radius: 50%; background: light-dark(#e0a100, #ffd60a); }
 .values > span { color: var(--quiet); }
 .values input { height: 30px; min-width: 0; }
@@ -400,6 +402,9 @@ dialog.wide { width: min(620px, calc(100vw - 48px)); }
 .bones { position: absolute; inset: 0; z-index: 3; overflow: hidden; padding: 42px 24px 0; background: var(--card); animation: fade .15s; }
 .bones > div { display: flex; justify-content: space-between; align-items: center; height: 32px; }
 .bones i { height: 9px; border-radius: 5px; background: var(--fill); }
+
+/* Rows that may no longer be true are not shown, not even for a moment. */
+.old :is(.rows, .details, .empty) { visibility: hidden; }
 
 .empty { position: relative; flex: 1; display: grid; place-items: center; height: 100%; }
 .empty > div { position: relative; display: grid; justify-items: center; max-width: 360px; margin-bottom: 60px; text-align: center; }
@@ -573,3 +578,150 @@ dialog.wide { width: min(620px, calc(100vw - 48px)); }
   .cond.raw { grid-template-columns: 16px 14px 126px minmax(70px, 1fr) auto; }
   .details.wide { flex-basis: 280px; }
 }
+
+/* A phone. Everything a finger presses is at least 44 pixels high, and what opens beside the table elsewhere covers it here. */
+.shade { display: none; }
+@media (max-width: 700px) {
+  .app, .app.listless { position: relative; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+  :is(input:not([type='checkbox']), textarea), .cm-editor .cm-scroller { font-size: 16px !important; }
+  input:not([type='checkbox']) { height: 44px; }
+  textarea { min-height: 44px !important; padding-block: 12px; }
+  input[type='checkbox'] { width: 20px; height: 20px; }
+  .btn { height: 44px; border-radius: 22px; }
+  /* The words stay where they are, only the place to press grows. */
+  :is(button.plain, button.link) { margin-block: -13px; padding-block: 13px; }
+  .check { min-height: 44px; }
+  .choice { height: 50px; border-radius: 25px; }
+  .choice button { border-radius: 22px; }
+  .x, .window .x { width: 44px; height: 44px; border-radius: 22px; }
+  .split, .grip { display: none; }
+
+  .side { position: absolute; z-index: 6; inset: 0 auto 0 0; width: min(320px, 86%); background: var(--ground); box-shadow: 0 0 40px #0004; animation: slide var(--slide) var(--quick); }
+  .shade { display: block; position: absolute; z-index: 5; inset: 0; background: light-dark(#0003, #0008); animation: fade var(--open); }
+  .shade:active { scale: 1 !important; }
+  .db { height: 48px; }
+  .side h2 { height: 44px; }
+  .side h2 button { min-width: 44px; height: 44px; }
+  .t { height: 44px; }
+  .side li { contain-intrinsic-height: 44px; }
+
+  .app > header, .app.listless > header { grid-area: 1/1; flex-wrap: wrap; gap: 0 8px; padding: 8px; }
+  .app > header > .slot { display: contents; }
+  .app > header::after { content: ''; order: 1; flex-basis: 100%; }
+  .title { flex: 1 1 0; }
+  .title small button { display: none; }
+  .tools { height: 48px; border-radius: 24px; }
+  .tools button:not(.btn) { width: 44px; height: 44px; border-radius: 22px; }
+  #add-row, #columns, #export, #open-query, .tools .pane-toggle[aria-label]:last-child:not(:first-child), .slot:not(:empty) ~ #new-query { display: none; }
+  .seg { order: 2; grid-template-columns: 80px 80px; height: 50px; margin-top: 8px; border-radius: 25px; }
+  .seg button { border-radius: 22px; }
+  .seg i { width: 80px; border-radius: 22px; }
+  .app > header .search { order: 2; flex: 1 1 0; margin-top: 8px; }
+  .search { min-width: 0; height: 44px; border-radius: 22px; }
+  .app > header .search { height: 50px; border-radius: 25px; }
+
+  .tabs { grid-area: 2/1; height: 50px; margin: 0 8px 8px; border-radius: 25px; }
+  .tabs [role='tablist'], .thumb, .tab [role='tab'] { height: 44px; border-radius: 22px; }
+  .tab [role='tab'], .tab.waiting [role='tab'] { padding: 0 20px 0 44px; }
+  .tab .x { top: 0; left: 0; width: 44px; height: 44px; opacity: 1; }
+  .tab.waiting::before { top: 18px; right: 9px; left: auto; opacity: 1; }
+  .app > main { grid-area: 3/1; margin: 0 8px 8px; }
+
+  .conds { max-height: 46vh; }
+  .cond, .cond.raw { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr); gap: 6px; padding: 0 10px 12px 4px; }
+  .use { order: 1; display: grid; place-items: center; height: 44px; }
+  .cond > .pop { order: 1; }
+  .cond.raw > .pop { grid-column: 2 / -1; }
+  .cond > .state { order: 2; }
+  .cond > :is(.values, .sql-line) { order: 2; grid-column: 2 / -1; }
+  .cond > span:not(.state) { display: none; }
+  .cond > .pm { order: 2; grid-column: 2 / -1; margin: 0; }
+  .cond > .bad { order: 3; }
+  .values input { height: 44px; }
+  .sql-line { height: 44px; }
+  .sql-line .cm-scroller { line-height: 44px !important; }
+  .pop, .field .pop, .window .pop { height: 44px; }
+  .pm button { min-width: 44px; height: 44px; border-radius: 22px; }
+  .pm .wide { flex: 1; }
+  .conds + footer { flex-wrap: wrap; padding: 4px 10px 10px; }
+  .conds + footer .btn { height: 44px; padding: 0 14px; }
+
+  .grid-head { height: 44px; }
+  .grid-head :is(button, .name) { min-width: 44px; height: 44px; }
+  .grid-row { height: 44px; }
+  .grid-row > div { line-height: 44px; }
+  .follow, .num .follow { top: 0; right: 0; width: 44px; height: 44px; background: none; box-shadow: none; }
+  .num .follow { right: auto; left: 0; }
+  .rows { margin-bottom: 190px; }
+  .bones > div { height: 44px; }
+
+  /* From below: the pages, saving, undo. */
+  .pager { right: 12px; bottom: 12px; max-width: calc(100% - 24px); height: 48px; border-radius: 24px; }
+  .pager > button { min-width: 44px; height: 44px; border-radius: 22px; }
+  .pager > .range:not(:last-child) { display: none; }
+  .slot-wait, .listless .slot-wait { left: 20px; bottom: 76px; }
+  .wait .btn { height: 44px; margin: 0; }
+  .undobar { bottom: 68px; gap: 12px; justify-content: space-between; width: calc(100% - 24px); max-width: none; padding-left: 20px; }
+  .undobar .btn { height: 44px; border-radius: 22px; }
+  .app:has(.slot-wait > *) .undobar { bottom: 124px; }
+
+  /* A chosen row or change takes the whole screen. Saving and undo stay above it. */
+  .app:has(:is(.pane:not(.away), .pane:not(.away) :not([hidden])) > .data > .details) {
+    > header { padding: 0; }
+    > header > :not(.slot-wait), > header::after, > .tabs { display: none; }
+    > main { margin: 0; border-radius: 0; }
+    .slot-wait { left: 12px; bottom: 12px !important; }
+    .undobar { bottom: 12px; }
+    &:has(.slot-wait > *) .undobar { bottom: 68px !important; }
+  }
+  .app > main:has(.pane:not(.away) :not([hidden]) > .data > .details.row) > * { --panel: 0px; }
+  .body:has(> .data > .details.row) { position: static; }
+  .details.row, .details.wide { position: absolute; z-index: 2; inset: 0; border: 0; background: var(--card); animation: fade var(--open); }
+  .details.row > header { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px; padding: 8px 8px 8px 12px; }
+  .fields { padding: 8px 16px 150px; }
+  .details.wide { padding: 20px 20px 40px; }
+  .details.wide > .x { top: 8px; right: 8px; }
+  .details.wide h2 { padding-right: 40px; }
+  .field :is(input, textarea, .pop) { padding-right: 44px; }
+  .field .pop { padding-right: 9px; }
+  .field .pop span { margin-right: 42px; }
+  .field .more { top: 0; right: 0; width: 44px; height: 44px; }
+  .field .pop + .more { right: 26px; }
+  /* The keyboard leaves little room, and the bar is back as soon as it closes. */
+  .app:has(.fields :is(input, textarea):focus) .floor { display: none; }
+
+  .structure { padding: 4px 16px 150px; }
+  .structure :is(th, td) { height: 44px; }
+  .structure li { height: 44px; }
+  .history { padding: 0 4px 20px; }
+  .event { height: 50px; }
+  /* The date is what matters here, so it gets a line of its own and the account goes below. */
+  @container (width < 640px) {
+    .event { grid-template-columns: 40px minmax(0, 1fr); align-items: start; height: auto; min-height: 50px; contain-intrinsic-height: auto 54px; }
+    .event > :nth-child(4) { grid-area: 2 / 2; }
+    .event .actor { grid-area: 3 / 2; }
+  }
+  .runbar { height: 60px; padding: 0 12px; }
+  .runbar > kbd { display: none; }
+  .lines button { height: 44px; }
+  .confirm { padding: 20px 16px 150px; }
+
+  /* A menu comes up from the lower edge, where the thumb is. */
+  .menu { inset: auto 8px 8px !important; width: auto; min-width: 0 !important; max-width: none; max-height: 70dvh; border-radius: var(--big); box-shadow: 0 0 0 100vmax light-dark(#0003, #0008); }
+  .menu button { height: 44px; border-radius: 15px; }
+  .menu > input { height: 44px; border-radius: 15px; }
+
+  dialog.small, dialog.wide, .palette { width: calc(100vw - 16px); }
+  .palette { margin-top: 8px; }
+  #hits { height: 52dvh; }
+  .hit { height: 44px; }
+  .ask { padding: 20px 18px; }
+  .ask footer { flex-wrap: wrap; }
+  .connect, .window, .window form, .window :is(label, .label) { grid-template-columns: minmax(0, 1fr); }
+  .connect { padding: 16px; }
+  .choice button { padding: 0 8px; }
+  .window form { padding: 28px 20px 20px; }
+  .saved { height: 44px; padding-right: 52px; }
+  .window .x { top: 0; right: 0; }
+}
+@keyframes slide { from { translate: -100%; } }

@@ -46,6 +46,17 @@ window.demo = {
   },
 };
 
+if (parent !== window) {
+  // A frame adds its steps to the history of the page around it, and there Back has to leave the page.
+  // So the program counts its steps in place, and the browser never sees more than one.
+  const put = history.replaceState.bind(history);
+  history.pushState = (state) => put(state, '');
+  history.go = (by = 0) => {
+    put({ cover: (Number(history.state?.cover) || 0) + by }, '');
+    setTimeout(() => dispatchEvent(new PopStateEvent('popstate', { state: history.state })));
+  };
+}
+
 await import('../../ui/src/main');
 await import('./demo.css');
 
@@ -66,6 +77,8 @@ if (parent === window) {
   // On the page the wheel moves the page. Whoever presses on a table or a list wants to move that instead.
   const hold = (on: boolean) => page.classList.toggle('held', on);
   hold(true);
-  addEventListener('pointerdown', (e) => hold(!(e.target as Element).closest('main .pane, .side nav')), true);
+  addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') hold(!(e.target as Element).closest('main .pane, .side nav')); }, true);
+  // A finger that moves the page also starts with a press, so only a finished tap counts. After Undo the page goes on moving.
+  addEventListener('click', (e) => { if ((e as PointerEvent).pointerType === 'touch') hold(!!(e.target as Element).closest('.undobar')); }, true);
   addEventListener('blur', () => hold(true));
 }

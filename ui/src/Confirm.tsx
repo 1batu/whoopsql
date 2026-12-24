@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { deleteNotes, type Statement } from './api';
 import { Button } from './Button';
-import { Grid, HEAD, ROW, type At } from './Grid';
+import { Grid, useHeights, type At } from './Grid';
 import { reasonText, useText } from './i18n';
 import { Warnings } from './useUndo';
 
@@ -10,6 +10,7 @@ interface Props { statement: Statement; again?: boolean; showSql: boolean; runni
 
 export function Confirm({ statement: s, again, showSql, running, onRun, onCancel, onDone }: Props) {
   const t = useText();
+  const { ROW, HEAD } = useHeights();
   const [keep, setKeep] = useState(true);
   const sample = t.sample(s.sample?.rows.length ?? 0, s.sample?.rows.length === s.rows);
   const [at, setAt] = useState<At | null>(null);

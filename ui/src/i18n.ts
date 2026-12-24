@@ -179,7 +179,7 @@ const en = {
   wasRead: 'You read', isNow: 'Now', yours: 'Yours', unchanged: 'unchanged', rowGone: 'This row was deleted.', dropMine: 'Give up mine', keepMine: 'Keep mine, save again',
   pastOf: (table: string) => `Past of ${table}`, wholeHistory: 'Whole history', noPast: 'No recorded changes for this table.', now: 'Now', show: 'Show',
 
-  mixed: 'Different values', emptyText: 'empty text', setDefault: 'Set to default', toOriginal: 'Back to the original', badJson: 'This is not valid JSON.', moreFor: (name: string) => `More for ${name}`,
+  mixed: 'Different values', emptyText: 'empty text', setDefault: 'Set to default', toOriginal: 'Back to the original', badJson: 'This is not valid JSON.', moreFor: (name: string) => `More for ${name}`, moreActions: 'More',
   findField: 'Find a field', noField: 'No field has this name.', pickToEdit: 'Select a row to edit it here.', panelWidth: 'Width of the row panel', writesTo: (n: number) => `What you type goes into all ${rowsEn(n)}.`,
   willBeDeleted: 'This row is about to be deleted.', keyStays: 'This identifies the row, so it cannot be changed.', uniqueStays: 'Every row needs its own value here.',
   custom: 'Custom', noPaging: 'first rows only', usualSize: 'Rows per page in new tables',
@@ -411,7 +411,7 @@ const tr: typeof en = {
   wasRead: 'Okuduğunuz', isNow: 'Şimdiki', yours: 'Sizinki', unchanged: 'değişmedi', rowGone: 'Bu satır silinmiş.', dropMine: 'Benimkinden vazgeç', keepMine: 'Benimki kalsın, yeniden kaydet',
   pastOf: (table) => `${table} tablosunun geçmişi`, wholeHistory: 'Bütün geçmiş', noPast: 'Bu tabloda kayıtlı değişiklik yok.', now: 'Şimdi', show: 'Göster',
 
-  mixed: 'Farklı değerler', emptyText: 'boş metin', setDefault: 'Varsayılan yap', toOriginal: 'Özgün değere dön', badJson: 'Bu geçerli bir JSON değil.', moreFor: (name) => `${name} için seçenekler`,
+  mixed: 'Farklı değerler', emptyText: 'boş metin', setDefault: 'Varsayılan yap', toOriginal: 'Özgün değere dön', badJson: 'Bu geçerli bir JSON değil.', moreFor: (name) => `${name} için seçenekler`, moreActions: 'Diğer',
   findField: 'Alan bul', noField: 'Bu adda alan yok.', pickToEdit: 'Düzenlemek için bir satır seçin.', panelWidth: 'Satır panelinin genişliği', writesTo: (n) => `Yazdığınız değer seçili ${rowsTr(n)}ın hepsine gider.`,
   willBeDeleted: 'Bu satır silinmek üzere.', keyStays: 'Satırı bu değer tanımlıyor, değiştirilemez.', uniqueStays: 'Burada her satırın kendi değeri olmalı.',
   custom: 'Özel', noPaging: 'yalnız ilk satırlar', usualSize: 'Yeni tablolarda sayfadaki satır',

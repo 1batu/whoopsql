@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronsUpDown } from 'lucide-react';
 import { Dialog } from './Dialog';
 import { MenuButton } from './Menu';
+import { useNarrow } from './narrow';
 import { SIZES, usualSize } from './Pager';
 import { keyRows, reasonText, useText, type Lang } from './i18n';
 import type { Session } from './api';
@@ -27,6 +28,7 @@ interface Props { look: Look; session: Session; singleKeys: boolean; onSingleKey
 
 export function Settings({ look, session, singleKeys, onSingleKeys, onClose }: Props) {
   const t = useText();
+  const narrow = useNarrow();
   const [size, setSize] = useState(usualSize);
   return (
     <Dialog label={t.settings} className="small" onClose={onClose}>
@@ -38,9 +40,11 @@ export function Settings({ look, session, singleKeys, onSingleKeys, onClose }: P
             <span>{t.usualSize}</span>
             <MenuButton className="pop" label={`${t.usualSize}, ${t.num(size)}`} items={SIZES.map((x) => ({ text: t.num(x), checked: x === size, run: () => { localStorage.setItem('pageSize', String(x)); setSize(x); } }))}><span>{t.num(size)}</span><ChevronsUpDown size={16} /></MenuButton>
           </div>
+          {!narrow && <>
           <h3>{t.keys}</h3>
           <dl>{keyRows(t).map(([key, what]) => <div key={key}><dt>{key}</dt><dd>{what}</dd></div>)}</dl>
           <label className="check"><input type="checkbox" checked={singleKeys} onChange={(e) => onSingleKeys(e.target.checked)} />{t.singleKeys}</label>
+          </>}
           <p className="quiet">{session.server} {session.version}</p>
           {!session.undoReady && <p className="bad">{t.undoOff} {reasonText(t, session.undoReason)}</p>}
           <footer><button className="btn prime" data-first onClick={() => close()}>{t.close}</button></footer>
