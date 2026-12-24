@@ -52,7 +52,9 @@ export function Button({ kind, icon: Icon, label, busy, done, action, onError, o
   const [was, setWas] = useState('');
   const lock = useRef(false);
   const icon = useRef<HTMLSpanElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
   const left = useRef<number | null>(null);
+  const old = useRef({ left: 0, width: 0 });
   const t = useText();
   const undo = kind === 'undo';
   const words = { idle: label, busy, done: done ?? label, failed: t.retry };
@@ -60,6 +62,7 @@ export function Button({ kind, icon: Icon, label, busy, done, action, onError, o
 
   function turn(to: Face, from: Face) {
     left.current = icon.current?.getBoundingClientRect().left ?? null;
+    if (text.current) old.current = { left: text.current.offsetLeft, width: text.current.offsetWidth };
     if (!calm.matches) setWas(words[from]);
     setFace(to);
   }
@@ -68,6 +71,9 @@ export function Button({ kind, icon: Icon, label, busy, done, action, onError, o
     if (left.current === null || calm.matches) return;
     const dx = left.current - icon.current!.getBoundingClientRect().left;
     left.current = null;
+    // The new words start somewhere else. The old ones fade where they were read, or they would jump out of the button.
+    const gone = text.current!.querySelector<HTMLElement>('.was');
+    if (gone) Object.assign(gone.style, { left: `${old.current.left - text.current!.offsetLeft}px`, width: `${old.current.width}px`, maxWidth: 'none' });
     if (dx) icon.current!.animate([{ translate: `${dx}px 0` }, { translate: '0 0' }], { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' });
   }, [face]);
 
@@ -122,7 +128,7 @@ export function Button({ kind, icon: Icon, label, busy, done, action, onError, o
         <span ref={icon} className="ic" key={face}>
           {face === 'busy' ? <LoaderCircle size={16} className="ring" /> : face === 'done' ? <Check size={16} className="tick" /> : <Icon size={16} />}
         </span>
-        <span className="words">
+        <span ref={text} className="words">
           {was && <span className="was" aria-hidden="true" onAnimationEnd={() => setWas('')}>{was}</span>}
           <span key={face} className={was ? 'now' : ''} aria-live="polite">{words[face]}</span>
         </span>
