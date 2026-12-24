@@ -1,0 +1,26 @@
+[package]
+name = "whoopsql"
+version = "0.1.0"
+license = "MIT"
+edition = "2024"
+description = "Web client for MySQL and MariaDB that can undo your changes"
+repository = "https://github.com/1batu/whoopsql"
+keywords = ["mysql", "mariadb", "database", "sql", "undo"]
+categories = ["database", "web-programming"]
+publish = false
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+getrandom = "0.3"
+mysql_async = { version = "0.36", default-features = false, features = ["default-rustls"] }
+rust-embed = "8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sqlparser = { version = "0.64", default-features = false, features = ["std"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "net", "macros", "sync", "time", "signal"] }
+
+[profile.release]
+lto = "thin"
+strip = true
+panic = "abort"
