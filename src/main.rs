@@ -133,7 +133,10 @@ fn parse_cli() -> Result<CliArgs, String> {
     };
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
-        if arg == "--health" {
+        if arg == "--version" {
+            println!("whoopsql {}", env!("CARGO_PKG_VERSION"));
+            std::process::exit(0);
+        } else if arg == "--health" {
             out.health = true;
         } else if arg == "--port" {
             let val = args
