@@ -1,0 +1,50 @@
+# WhoopSQL with its own empty MariaDB, for trying it out.
+# Guide: docs/install/README.md
+name: whoopsql-try
+
+services:
+  db:
+    image: mariadb:11.4
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD_FILE: /run/secrets/db_root_password
+      MARIADB_DATABASE: app
+    secrets:
+      - db_root_password
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  whoopsql:
+    image: ${WHOOPSQL_IMAGE:-ghcr.io/1batu/whoopsql:latest}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${WHOOPSQL_PORT:-8306}:8306"
+    environment:
+      WHOOPSQL_PASSWORD_FILE: /run/secrets/whoopsql_password
+      WHOOPSQL_DB_HOST: db
+      WHOOPSQL_DB_PORT: "3306"
+      WHOOPSQL_DB_USER: root
+      WHOOPSQL_DB_LOCK: "1"
+    secrets:
+      - whoopsql_password
+
+secrets:
+  whoopsql_password:
+    file: ./secrets/whoopsql_password
+  db_root_password:
+    file: ./secrets/db_root_password
+
+volumes:
+  db_data:

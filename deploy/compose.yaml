@@ -1,0 +1,30 @@
+# WhoopSQL only, for a database that already runs. Linux.
+# Guide: docs/install/README.md
+name: whoopsql
+
+services:
+  whoopsql:
+    image: ${WHOOPSQL_IMAGE:-ghcr.io/1batu/whoopsql:latest}
+    restart: unless-stopped
+    # Shares the server's network, so a database on 127.0.0.1 works without opening it up.
+    # WhoopSQL itself listens on 127.0.0.1 only.
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    environment:
+      WHOOPSQL_LISTEN: "127.0.0.1:${WHOOPSQL_PORT:-8306}"
+      WHOOPSQL_PASSWORD_FILE: /run/secrets/whoopsql_password
+      WHOOPSQL_DB_HOST: "${WHOOPSQL_DB_HOST:-127.0.0.1}"
+      WHOOPSQL_DB_PORT: "${WHOOPSQL_DB_PORT:-3306}"
+      WHOOPSQL_DB_USER: "${WHOOPSQL_DB_USER:-whoopsql}"
+      WHOOPSQL_DB_LOCK: "1"
+      WHOOPSQL_DB_TLS: "${WHOOPSQL_DB_TLS:-}"
+      WHOOPSQL_DB_TLS_CA: "${WHOOPSQL_DB_TLS_CA:-}"
+    secrets:
+      - whoopsql_password
+
+secrets:
+  whoopsql_password:
+    file: ./secrets/whoopsql_password

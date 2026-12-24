@@ -1,0 +1,13 @@
+target/
+ui/node_modules/
+ui/dist/
+ui/yonler/
+tests/
+site/
+**/secrets/
+**/.env
+.git/
+.gitignore
+*.md
+*.log
+.DS_Store

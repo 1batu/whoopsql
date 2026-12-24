@@ -1,0 +1,31 @@
+# Adds a domain name and automatic HTTPS on top of compose.yaml:
+#   docker compose -f compose.yaml -f compose.https.yaml up -d
+services:
+  whoopsql:
+    environment:
+      WHOOPSQL_ALLOWED_HOSTS: "${WHOOPSQL_DOMAIN:?set WHOOPSQL_DOMAIN in .env},localhost"
+      WHOOPSQL_SECURE_COOKIE: "1"
+      # Caddy runs on the same server and passes on the visitor's address
+      WHOOPSQL_TRUSTED_PROXY: "127.0.0.1"
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    network_mode: host
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      whoopsql:
+        condition: service_healthy
+    environment:
+      WHOOPSQL_DOMAIN: "${WHOOPSQL_DOMAIN}"
+      WHOOPSQL_PORT: "${WHOOPSQL_PORT:-8306}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
