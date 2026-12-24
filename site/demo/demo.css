@@ -1,0 +1,25 @@
+/* Room for the words of the page that lies over the top of this one. */
+#root { height: calc(100% - var(--top, 0px)); margin-top: var(--top, 0px); }
+
+/* The line above the program when it has the window to itself. */
+.bar { position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 40px; padding: 0 16px; font-size: 13px; color: var(--quiet); }
+.bar[hidden] { display: none; }
+.bar a { flex: none; color: var(--ink); text-underline-offset: 3px; }
+
+/* shortcut: enough of the program for a phone, until ui/ has a narrow layout of its own. */
+@media (max-width: 700px) {
+  .app { grid-template-columns: 10px minmax(0, 1fr); }
+  .side, .app > header > .tools:first-child, .app > header .search, .app > header .pane-toggle, #export { display: none !important; }
+  .app > header { padding-left: 0; gap: 8px; }
+  .app > header > .slot { grid-template-columns: minmax(0, 1fr); }
+  .app > header .seg { display: none; }
+  .tools button:not(.btn) { width: 34px; }
+  .pager { right: 12px; }
+  .pager > :is(.range, button:first-child) { display: none; }
+  .undobar { gap: 12px; width: calc(100% - 20px); max-width: none; justify-content: space-between; padding-left: 20px; }
+}
+
+/* Nothing here takes the wheel until it is pressed on, so the page around it scrolls. */
+.held :is(.grid, .side nav, .details, .fields, .history, .structure, .confirm) { overflow: hidden; }
+/* The room for the scroll bar stays, or the columns would jump on the first press. */
+.grid { scrollbar-gutter: stable; }

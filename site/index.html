@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="An open source admin tool for MySQL and MariaDB. Deletes, updates and dropped tables can be undone, and it tells you first when one can’t." />
+    <title>WhoopSQL, the database tool with an undo button</title>
+    <link rel="canonical" href="https://1batu.github.io/whoopsql/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://1batu.github.io/whoopsql/" />
+    <meta property="og:title" content="Forgot the WHERE? Undo it." />
+    <meta property="og:description" content="WhoopSQL is an open source admin tool for MySQL and MariaDB. It tells you first when something can’t be undone." />
+    <meta property="og:image" content="https://1batu.github.io/whoopsql/share.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="WhoopSQL. Forgot the WHERE? Undo it." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/svg+xml" href="../ui/src/assets/favicon.svg" />
+    <link rel="stylesheet" href="./page.css" />
+    <script>try { document.documentElement.dataset.theme = localStorage.getItem('theme') || 'auto'; } catch {}</script>
+  </head>
+  <body>
+    <div class="first">
+      <div class="top" id="top">
+        <header>
+          <a class="logo" href="./"><!--logo--></a>
+          <nav>
+            <a href="./demo/index.html" data-t="demoLink">Full screen demo</a>
+            <a href="#install" data-t="installLink">Install</a>
+            <a href="https://github.com/1batu/whoopsql">GitHub</a>
+            <button id="lang" type="button" lang="tr" hidden>Türkçe</button>
+            <button id="theme" type="button" hidden></button>
+          </nav>
+        </header>
+        <main>
+          <div class="say">
+            <h1 data-t="title">Forgot the WHERE? Undo it.</h1>
+            <p data-t="what">WhoopSQL is an open source admin tool for MySQL and MariaDB. Deletes, updates and dropped tables can be undone, and it tells you first when one can’t.</p>
+          </div>
+          <div class="try" id="try" hidden>
+            <div class="command"><code>DELETE FROM orders</code><button id="run" type="button" disabled data-t="run">Run</button></div>
+            <p id="status" role="status"></p>
+          </div>
+        </main>
+      </div>
+      <iframe id="app" title="WhoopSQL" hidden></iframe>
+    </div>
+    <section class="how">
+      <div>
+        <h2 data-t="how">It copies the rows before it changes them.</h2>
+        <ol>
+          <li data-t="how1">You run a delete or an update. WhoopSQL first copies those rows into <code>_whoopsql</code>, a database on your own server.</li>
+          <li data-t="how2">When you press Undo, those rows go back as they were. A dropped or emptied table is kept whole and comes back the same way.</li>
+          <li data-t="how3">If someone has changed one of those rows since, it does not write over them. It shows you which rows, and you decide.</li>
+        </ol>
+        <p data-t="how4">Copies are kept for {kept} days. Nothing is sent anywhere outside your server.</p>
+      </div>
+      <div class="server">
+        <p data-t="server">Your own database server</p>
+        <div>
+            <figure class="gone">
+              <figcaption><b>shop.orders</b> <span data-t="deleted">Deleted rows</span></figcaption>
+              <table>
+                <tr><th>id</th><th>total</th><th>status</th></tr>
+                <tr><td>48198</td><td>66.40</td><td>paid</td></tr>
+                <tr><td>48199</td><td>83.00</td><td>pending</td></tr>
+                <tr><td>48200</td><td>66.80</td><td>pending</td></tr>
+              </table>
+            </figure>
+            <figure class="kept">
+              <figcaption><b>_whoopsql</b> <span data-t="copied">Their copies</span></figcaption>
+              <table>
+                <tr><th>id</th><th>total</th><th>status</th></tr>
+                <tr><td>48198</td><td>66.40</td><td>paid</td></tr>
+                <tr><td>48199</td><td>83.00</td><td>pending</td></tr>
+                <tr><td>48200</td><td>66.80</td><td>pending</td></tr>
+              </table>
+            </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="cannot">
+      <img data-shot="refuse" src="../docs/media/refuse-en-light.webp" width="670" height="538" loading="lazy" decoding="async" alt="The query screen warns before deleting a customer: this cannot be undone, because it also changes rows in other tables." />
+      <div>
+        <h2 data-t="cannot">It tells you first when it can’t be undone.</h2>
+        <p data-t="cannotText">You see the reason before the command runs, and you have to confirm it. These cannot be undone:</p>
+        <ul>
+          <li data-t="cannot1">Changes to tables that have no primary key, or that have triggers</li>
+          <li data-t="cannot2">Changes that also delete or change rows in linked tables</li>
+          <li data-t="cannot3">Emptying or dropping a table that is linked to others</li>
+          <li data-t="cannot4">INSERT, CREATE and ALTER that you type as SQL</li>
+          <li data-t="cannot5">Anything changed outside WhoopSQL</li>
+          <li data-t="cannot6">Changes older than {kept} days</li>
+        </ul>
+        <p data-t="backup">It does not replace a backup. The copies stay on the same server, so keep making your normal backups.</p>
+      </div>
+    </section>
+
+    <section class="edit">
+      <h2 data-t="edit">You see the SQL before it is written.</h2>
+      <p data-t="editText">Change cells, add rows, delete rows. Nothing is sent until you save, and then everything is written in one transaction. If someone changed the same row in the meantime, it stops and shows you both values.</p>
+      <img data-shot="edit" src="../docs/media/edit-en-light.webp" width="1240" height="720" loading="lazy" decoding="async" alt="Before three changes are saved, a window shows the SQL that will be written." />
+    </section>
+
+    <section class="history">
+      <div>
+        <h2 data-t="history">You can see who changed what, and when.</h2>
+        <p data-t="historyText">Every change made through WhoopSQL goes into the history with the database account that made it. You can read the old values there, and undo it while there is still time. If the change is someone else’s, it asks you first.</p>
+      </div>
+      <img data-shot="history" src="../docs/media/history-en-light.webp" width="1240" height="720" loading="lazy" decoding="async" alt="The history: changes, the accounts that made them, how long they can be undone, and the old values of the selected one." />
+    </section>
+
+    <section class="find">
+      <img data-shot="filter" src="../docs/media/filter-en-light.webp" width="798" height="650" loading="lazy" decoding="async" alt="The orders table, filtered to refunded orders and sorted by total." />
+      <div>
+        <h2 data-t="find">Find a row without writing a query.</h2>
+        <p data-t="findText">Filter by any column, sort, or search the whole table. Open the SQL in the query screen when you need it. Export what you see as CSV, JSON or SQL.</p>
+      </div>
+    </section>
+
+    <section class="install" id="install">
+      <div>
+        <h2 data-t="install">A small program on your own server.</h2>
+        <p data-t="installText">There is no ready-made download yet, so you build it once yourself with Docker. The finished image is {image} MB compressed (ARM). It uses about {idle} MB of memory when idle and about {busy} MB while working. Tried with MySQL {mysql} and MariaDB {mariadb}.</p>
+      </div>
+      <div>
+        <pre tabindex="0"><code>git clone https://github.com/1batu/whoopsql.git
+cd whoopsql
+docker build -t whoopsql:local .</code></pre>
+        <p data-t="installNext">Then pick the way that suits you:</p>
+        <ul>
+          <li><a data-t="ssh" href="https://github.com/1batu/whoopsql/blob/main/docs/install/README.md#1-just-you-over-ssh" data-tr="1-tek-kişi-ssh-ile">Over SSH</a> <span data-t="sshText">For one person. Nothing is opened to the internet.</span></li>
+          <li><a data-t="domain" href="https://github.com/1batu/whoopsql/blob/main/docs/install/README.md#2-a-team-with-a-domain-and-https" data-tr="2-ekip-alan-adı-ve-https-ile">With a domain and HTTPS</a> <span data-t="domainText">For a team. Caddy gets and renews the certificate.</span></li>
+          <li><a data-t="plain" href="https://github.com/1batu/whoopsql/blob/main/docs/install/README.md#3-without-docker-systemd-and-nginx" data-tr="3-dockersız-systemd-ve-nginx-ile">Without Docker</a> <span data-t="plainText">For servers that already run nginx. One file and a systemd service.</span></li>
+        </ul>
+        <p data-t="hosting">It does not work on shared hosting. You need a server where you can run your own program.</p>
+      </div>
+    </section>
+
+    <section class="pma">
+      <h2 data-t="pma">If you use phpMyAdmin</h2>
+      <p data-t="pma1">phpMyAdmin has looked after databases for many years, and it does far more: it imports files, manages accounts and designs tables. If you need those, keep using it.</p>
+      <p data-t="pma2">WhoopSQL is for the daily work: looking at data, editing it, running SQL, and going back when you have to. It needs no PHP. The two can work side by side on the same database.</p>
+    </section>
+
+    <footer>
+      <p data-t="mit">Free and open source, under the MIT license.</p>
+      <nav>
+        <a href="./demo/index.html" data-t="demoLink">Full screen demo</a>
+        <a href="https://github.com/1batu/whoopsql" data-t="source">Source code</a>
+        <a href="https://github.com/1batu/whoopsql/blob/main/LICENSE" data-t="license">License</a>
+      </nav>
+    </footer>
+    <script type="module" src="./page.ts"></script>
+  </body>
+</html>
