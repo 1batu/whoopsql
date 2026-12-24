@@ -54,6 +54,7 @@ const text: Record<string, string> = {
   mit: 'MIT lisanslı, ücretsiz ve açık kaynak.',
   source: 'Kaynak kod',
   license: 'Lisans',
+  libraries: 'Kütüphane lisansları',
 };
 
 export const tr = Object.fromEntries(Object.entries(text).map(([key, value]) => [key, fill(value, 'tr')]));

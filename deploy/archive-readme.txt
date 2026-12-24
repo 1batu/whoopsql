@@ -13,7 +13,7 @@ about it or refuse to open it. Compare the download with SHA256SUMS on the relea
 page first. If you would rather not run an unsigned program, use the Docker image.
 
 Installing on a server: docs/install/README.md in the repository.
-License: MIT, see LICENSE.
+License: MIT, see LICENSE. Libraries inside the program: THIRD-PARTY.txt.
 
 ----
 
@@ -31,4 +31,4 @@ SHA256SUMS ile karşılaştırın. İmzasız program çalıştırmak istemezseni
 imajını kullanın.
 
 Sunucuya kurulum: depodaki docs/install/README.tr.md.
-Lisans: MIT, LICENSE dosyasına bakın.
+Lisans: MIT, LICENSE dosyasına bakın. Programın içindeki kütüphaneler: THIRD-PARTY.txt.

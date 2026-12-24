@@ -11,5 +11,8 @@ export default {
   plugins: [{
     name: 'words',
     transformIndexHtml: (html: string) => fill(html, 'en').replace('<!--logo-->', () => readFileSync(new URL('../ui/src/assets/whoopsql.svg', import.meta.url), 'utf8')),
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'THIRD-PARTY.txt', source: readFileSync(new URL('../THIRD-PARTY.txt', import.meta.url)) });
+    },
   }],
 };
